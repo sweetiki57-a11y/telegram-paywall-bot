@@ -1,0 +1,48 @@
+{
+  "name": "Telegram Payment Bot",
+  "description": "A Telegram bot for private group access with crypto and card payment support",
+  "repository": "https://github.com/yourusername/telegram-payment-bot",
+  "keywords": ["telegram", "bot", "payment", "crypto"],
+  "env": {
+    "TELEGRAM_BOT_TOKEN": {
+      "description": "Your Telegram Bot Token from @BotFather",
+      "required": true
+    },
+    "PRIVATE_GROUP_ID": {
+      "description": "Private group ID (e.g., -1001234567890)",
+      "required": true
+    },
+    "ADMIN_ID": {
+      "description": "Your Telegram user ID for admin commands",
+      "required": true
+    },
+    "USDT_TRC20_WALLET": {
+      "description": "USDT TRC20 wallet address",
+      "required": false
+    },
+    "ETH_WALLET": {
+      "description": "Ethereum wallet address",
+      "required": false
+    },
+    "BTC_WALLET": {
+      "description": "Bitcoin wallet address",
+      "required": false
+    },
+    "ETHERSCAN_API_KEY": {
+      "description": "Etherscan API key for better transaction verification",
+      "required": false
+    }
+  },
+  "formation": {
+    "worker": {
+      "quantity": 1,
+      "size": "eco"
+    }
+  },
+  "buildpacks": [
+    {
+      "url": "heroku/python"
+    }
+  ]
+}
+

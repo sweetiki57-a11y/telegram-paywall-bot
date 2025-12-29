@@ -22,12 +22,22 @@ TRON_API = "https://api.trongrid.io/v1"
 BLOCKCHAIN_API = "https://blockchain.info"
 ETHERSCAN_API_KEY = os.getenv('ETHERSCAN_API_KEY', '')
 
+# Custom exceptions
+class BlockchainAPIError(Exception):
+    """Raised when blockchain API returns an error."""
+    pass
+
+
+class NetworkError(Exception):
+    """Raised when network connection fails."""
+    pass
+
 
 async def check_tron_transaction(
     address: str, 
     amount: float, 
     timeout_minutes: int = 30
-) -> Optional[Dict]:
+) -> Dict:
     """
     Check USDT TRC20 transactions on TRON blockchain.
     
@@ -37,7 +47,7 @@ async def check_tron_transaction(
         timeout_minutes: How far back to check for transactions
         
     Returns:
-        Transaction data if found, None otherwise
+        Dict with 'found', 'error', and transaction data
     """
     try:
         async with aiohttp.ClientSession() as session:
@@ -48,16 +58,20 @@ async def check_tron_transaction(
                 "contract_address": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"  # USDT TRC20
             }
             
-            timeout = aiohttp.ClientTimeout(total=10)
+            timeout = aiohttp.ClientTimeout(total=15)
             async with session.get(url, params=params, timeout=timeout) as response:
                 if response.status != 200:
                     logger.error(f"TRON API error: {response.status}")
-                    return None
+                    return {
+                        'found': False, 
+                        'error': True, 
+                        'message': f'TRON API error: {response.status}'
+                    }
                     
                 data = await response.json()
                 
                 if 'data' not in data or not data['data']:
-                    return {'found': False, 'message': 'Transaction not found'}
+                    return {'found': False, 'error': False, 'message': 'No transactions found'}
                 
                 cutoff_time = datetime.now() - timedelta(minutes=timeout_minutes)
                 
@@ -78,24 +92,31 @@ async def check_tron_transaction(
                     if tx_time >= cutoff_time:
                         return {
                             'found': True,
+                            'error': False,
                             'tx_hash': tx.get('transaction_id'),
                             'amount': tx_amount,
                             'timestamp': tx_time.isoformat(),
                             'network': 'TRC20'
                         }
                 
-                return {'found': False, 'message': 'Transaction not found'}
-                    
+                return {'found': False, 'error': False, 'message': 'Transaction not found'}
+                
+    except aiohttp.ClientError as e:
+        logger.error(f"Network error checking TRON: {e}")
+        return {'found': False, 'error': True, 'message': f'Network error: {str(e)}'}
+    except asyncio.TimeoutError:
+        logger.error("Timeout checking TRON transaction")
+        return {'found': False, 'error': True, 'message': 'Connection timeout'}
     except Exception as e:
         logger.error(f"Error checking TRON transaction: {e}")
-        return None
+        return {'found': False, 'error': True, 'message': str(e)}
 
 
 async def check_ethereum_transaction(
     address: str, 
     amount: float, 
     timeout_minutes: int = 30
-) -> Optional[Dict]:
+) -> Dict:
     """
     Check ETH/USDT ERC20 transactions on Ethereum blockchain.
     
@@ -105,7 +126,7 @@ async def check_ethereum_transaction(
         timeout_minutes: How far back to check for transactions
         
     Returns:
-        Transaction data if found, None otherwise
+        Dict with 'found', 'error', and transaction data
     """
     try:
         async with aiohttp.ClientSession() as session:
@@ -127,16 +148,20 @@ async def check_ethereum_transaction(
             if ETHERSCAN_API_KEY:
                 params["apikey"] = ETHERSCAN_API_KEY
             
-            timeout = aiohttp.ClientTimeout(total=10)
+            timeout = aiohttp.ClientTimeout(total=15)
             async with session.get(url, params=params, timeout=timeout) as response:
                 if response.status != 200:
                     logger.error(f"Etherscan API error: {response.status}")
-                    return None
+                    return {
+                        'found': False, 
+                        'error': True, 
+                        'message': f'Etherscan API error: {response.status}'
+                    }
                     
                 data = await response.json()
                 
                 if data.get('status') != '1' or not data.get('result'):
-                    return {'found': False, 'message': 'Transaction not found'}
+                    return {'found': False, 'error': False, 'message': 'No transactions found'}
                 
                 cutoff_time = datetime.now() - timedelta(minutes=timeout_minutes)
                 
@@ -155,24 +180,31 @@ async def check_ethereum_transaction(
                     if tx_time >= cutoff_time:
                         return {
                             'found': True,
+                            'error': False,
                             'tx_hash': tx.get('hash'),
                             'amount': tx_amount,
                             'timestamp': tx_time.isoformat(),
                             'network': 'ERC20'
                         }
                 
-                return {'found': False, 'message': 'Transaction not found'}
-                    
+                return {'found': False, 'error': False, 'message': 'Transaction not found'}
+                
+    except aiohttp.ClientError as e:
+        logger.error(f"Network error checking Ethereum: {e}")
+        return {'found': False, 'error': True, 'message': f'Network error: {str(e)}'}
+    except asyncio.TimeoutError:
+        logger.error("Timeout checking Ethereum transaction")
+        return {'found': False, 'error': True, 'message': 'Connection timeout'}
     except Exception as e:
         logger.error(f"Error checking Ethereum transaction: {e}")
-        return None
+        return {'found': False, 'error': True, 'message': str(e)}
 
 
 async def check_bitcoin_transaction(
     address: str, 
     amount: float, 
     timeout_minutes: int = 30
-) -> Optional[Dict]:
+) -> Dict:
     """
     Check BTC transactions on Bitcoin blockchain.
     
@@ -182,23 +214,27 @@ async def check_bitcoin_transaction(
         timeout_minutes: How far back to check for transactions
         
     Returns:
-        Transaction data if found, None otherwise
+        Dict with 'found', 'error', and transaction data
     """
     try:
         async with aiohttp.ClientSession() as session:
             url = f"{BLOCKCHAIN_API}/rawaddr/{address}"
             params = {"limit": 50}
             
-            timeout = aiohttp.ClientTimeout(total=10)
+            timeout = aiohttp.ClientTimeout(total=15)
             async with session.get(url, params=params, timeout=timeout) as response:
                 if response.status != 200:
                     logger.error(f"Blockchain API error: {response.status}")
-                    return None
+                    return {
+                        'found': False, 
+                        'error': True, 
+                        'message': f'Blockchain API error: {response.status}'
+                    }
                     
                 data = await response.json()
                 
                 if 'txs' not in data:
-                    return {'found': False, 'message': 'Transaction not found'}
+                    return {'found': False, 'error': False, 'message': 'No transactions found'}
                 
                 cutoff_time = datetime.now() - timedelta(minutes=timeout_minutes)
                 
@@ -218,20 +254,27 @@ async def check_bitcoin_transaction(
                         if abs(tx_amount - amount) < 0.0001:
                             return {
                                 'found': True,
+                                'error': False,
                                 'tx_hash': tx.get('hash'),
                                 'amount': tx_amount,
                                 'timestamp': tx_time.isoformat(),
                                 'network': 'BTC'
                             }
                 
-                return {'found': False, 'message': 'Transaction not found'}
-                    
+                return {'found': False, 'error': False, 'message': 'Transaction not found'}
+                
+    except aiohttp.ClientError as e:
+        logger.error(f"Network error checking Bitcoin: {e}")
+        return {'found': False, 'error': True, 'message': f'Network error: {str(e)}'}
+    except asyncio.TimeoutError:
+        logger.error("Timeout checking Bitcoin transaction")
+        return {'found': False, 'error': True, 'message': 'Connection timeout'}
     except Exception as e:
         logger.error(f"Error checking Bitcoin transaction: {e}")
-        return None
+        return {'found': False, 'error': True, 'message': str(e)}
 
 
-async def check_crypto_payment(payment_data: Dict) -> bool:
+async def check_crypto_payment(payment_data: Dict) -> Dict:
     """
     Check crypto payment across all supported networks.
     
@@ -239,77 +282,107 @@ async def check_crypto_payment(payment_data: Dict) -> bool:
         payment_data: Payment record data
         
     Returns:
-        True if payment found, False otherwise
+        Dict with 'found', 'error', 'network_error' and details
     """
     if payment_data['status'] != 'pending':
-        return False
-    
-    if payment_data['payment_method'] != 'crypto':
-        return False
+        return {'found': False, 'error': False, 'message': 'Payment not pending'}
     
     amount = config.ACCESS_PRICE['amount']
     results = []
+    errors = []
     
     # Check TRON (USDT TRC20)
     tron_result = await check_tron_transaction(
         config.CRYPTO_WALLETS['USDT_TRC20']['address'],
         amount
     )
-    if tron_result and tron_result.get('found'):
-        results.append(('TRC20', tron_result))
+    if tron_result.get('found'):
+        return {**tron_result, 'network_error': False}
+    if tron_result.get('error'):
+        errors.append(('TRC20', tron_result.get('message')))
     
     # Check Ethereum (ETH/USDT ERC20)
     eth_result = await check_ethereum_transaction(
         config.CRYPTO_WALLETS['ETH']['address'],
         amount
     )
-    if eth_result and eth_result.get('found'):
-        results.append(('ERC20', eth_result))
+    if eth_result.get('found'):
+        return {**eth_result, 'network_error': False}
+    if eth_result.get('error'):
+        errors.append(('ERC20', eth_result.get('message')))
     
     # Check Bitcoin
     btc_result = await check_bitcoin_transaction(
         config.CRYPTO_WALLETS['BTC']['address'],
         amount
     )
-    if btc_result and btc_result.get('found'):
-        results.append(('BTC', btc_result))
+    if btc_result.get('found'):
+        return {**btc_result, 'network_error': False}
+    if btc_result.get('error'):
+        errors.append(('BTC', btc_result.get('message')))
     
-    if results:
-        logger.info(
-            f"Transaction found for payment {payment_data['payment_id']}: "
-            f"{results[0]}"
-        )
-        return True
+    # If all checks had errors, report network error
+    if len(errors) == 3:
+        return {
+            'found': False,
+            'error': True,
+            'network_error': True,
+            'message': 'All blockchain APIs failed',
+            'details': errors
+        }
     
-    return False
+    return {
+        'found': False,
+        'error': False,
+        'network_error': False,
+        'message': 'Transaction not found'
+    }
 
 
-async def check_pending_payments():
-    """Check all pending payments and auto-confirm if transaction found."""
+async def check_pending_payments() -> Dict:
+    """
+    Check all pending payments and auto-confirm if transaction found.
+    
+    Returns:
+        Dict with statistics about checked payments
+    """
     payments_data = payment.load_payments()
     pending_payments = [
         p for p in payments_data.values()
-        if p['status'] == 'pending' and p['payment_method'] == 'crypto'
+        if p['status'] == 'pending'
     ]
     
+    stats = {
+        'checked': 0,
+        'confirmed': 0,
+        'errors': 0
+    }
+    
     if not pending_payments:
-        return
+        return stats
     
     logger.info(f"Checking {len(pending_payments)} pending crypto payments...")
     
     for payment_data in pending_payments:
+        stats['checked'] += 1
         try:
-            if await check_crypto_payment(payment_data):
+            result = await check_crypto_payment(payment_data)
+            
+            if result.get('found'):
                 payment_id = payment_data['payment_id']
                 if payment.confirm_payment(payment_id):
+                    stats['confirmed'] += 1
                     logger.info(f"✅ Payment {payment_id} auto-confirmed!")
-                else:
-                    logger.warning(f"⚠️ Failed to confirm payment {payment_id}")
+            elif result.get('error'):
+                stats['errors'] += 1
                 
         except Exception as e:
+            stats['errors'] += 1
             logger.error(
                 f"Error checking payment {payment_data['payment_id']}: {e}"
             )
+    
+    return stats
 
 
 async def start_payment_checker(interval_minutes: int = 2):

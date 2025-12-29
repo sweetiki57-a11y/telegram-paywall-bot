@@ -1,17 +1,17 @@
 {
   "name": "Telegram Paywall Bot",
-  "description": "Monetize your private Telegram groups with automated crypto & card payments. Auto-verify blockchain transactions.",
+  "description": "Monetize your private Telegram groups with automated crypto payments. Auto-verify blockchain transactions for BTC, ETH, and USDT.",
   "repository": "https://github.com/yourusername/telegram-paywall-bot",
   "logo": "https://raw.githubusercontent.com/yourusername/telegram-paywall-bot/main/logo.png",
   "keywords": [
     "telegram",
     "bot",
-    "payment",
     "crypto",
     "paywall",
     "bitcoin",
     "ethereum",
-    "usdt"
+    "usdt",
+    "payment"
   ],
   "env": {
     "TELEGRAM_BOT_TOKEN": {
@@ -26,12 +26,16 @@
       "description": "Your Telegram user ID for admin commands",
       "required": true
     },
+    "ADMIN_USERNAME": {
+      "description": "Admin username for support contact (without @)",
+      "required": true
+    },
     "USDT_TRC20_WALLET": {
-      "description": "USDT TRC20 wallet address",
+      "description": "USDT TRC20 wallet address (starts with T)",
       "required": false
     },
     "ETH_WALLET": {
-      "description": "Ethereum wallet address",
+      "description": "Ethereum wallet address (starts with 0x)",
       "required": false
     },
     "BTC_WALLET": {

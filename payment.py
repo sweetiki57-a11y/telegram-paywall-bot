@@ -6,7 +6,7 @@ import json
 import hashlib
 from pathlib import Path
 from datetime import datetime
-from typing import Optional, Dict
+from typing import Optional, Dict, List
 
 PAYMENTS_FILE = Path('payments.json')
 
@@ -28,7 +28,7 @@ def save_payments(payments: Dict) -> None:
         json.dump(payments, f, ensure_ascii=False, indent=2)
 
 
-def create_payment(user_id: int, username: str, payment_method: str) -> str:
+def create_payment(user_id: int, username: str, payment_method: str = 'crypto') -> str:
     """Create a payment record and return payment ID."""
     payments = load_payments()
     
@@ -69,6 +69,16 @@ def confirm_payment(payment_id: str) -> bool:
     return False
 
 
+def reject_payment(payment_id: str) -> bool:
+    """Reject a payment."""
+    payments = load_payments()
+    if payment_id in payments:
+        payments[payment_id]['status'] = 'rejected'
+        save_payments(payments)
+        return True
+    return False
+
+
 def get_user_payment(user_id: int) -> Optional[Dict]:
     """Get the user's latest confirmed payment."""
     payments = load_payments()
@@ -81,6 +91,23 @@ def get_user_payment(user_id: int) -> Optional[Dict]:
     return None
 
 
+def get_pending_payments() -> List[Dict]:
+    """Get all pending payments."""
+    payments = load_payments()
+    return [p for p in payments.values() if p['status'] == 'pending']
+
+
 def has_access(user_id: int) -> bool:
     """Check if user has access (confirmed payment)."""
     return get_user_payment(user_id) is not None
+
+
+def get_payment_stats() -> Dict:
+    """Get payment statistics."""
+    payments = load_payments()
+    return {
+        'total': len(payments),
+        'pending': len([p for p in payments.values() if p['status'] == 'pending']),
+        'confirmed': len([p for p in payments.values() if p['status'] == 'confirmed']),
+        'rejected': len([p for p in payments.values() if p['status'] == 'rejected'])
+    }

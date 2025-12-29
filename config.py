@@ -35,12 +35,8 @@ CRYPTO_WALLETS = {
 # Private group ID (can be obtained via @userinfobot)
 PRIVATE_GROUP_ID = os.getenv('PRIVATE_GROUP_ID', '')
 
-# Admin ID for manual payment confirmation (optional)
+# Admin ID for support and manual confirmation
 ADMIN_ID = os.getenv('ADMIN_ID', '')
 
-# Card payment settings
-CARD_PAYMENT = {
-    'enabled': True,
-    'provider': 'manual',  # 'manual' or 'telegram' (Telegram Payments API)
-    'instructions': 'Pay using the details below and send a payment screenshot'
-}
+# Admin username for support contact (without @)
+ADMIN_USERNAME = os.getenv('ADMIN_USERNAME', 'admin')

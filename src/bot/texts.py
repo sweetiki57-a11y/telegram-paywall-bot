@@ -5,121 +5,148 @@ All user-facing text is defined here for easy modification.
 
 MESSAGES = {
     'welcome_access': (
-        "✨ <b>Welcome back!</b> ✨\n\n"
-        "You already have access to the private group.\n\n"
-        "Click the button below to get your invite link."
+        "✨ <b>Добро пожаловать!</b> ✨\n\n"
+        "У вас есть активная подписка.\n\n"
+        "Нажмите кнопку ниже чтобы получить ссылку-приглашение."
     ),
     'welcome_no_access': (
-        "🔐 <b>Welcome!</b> 🔐\n\n"
-        "To access the private group, you need to pay for a subscription.\n\n"
-        "💰 <b>Price:</b> ${amount:.2f} {currency}\n\n"
-        "💎 <b>Payment method:</b> Cryptocurrency (BTC, ETH, USDT)"
+        "🔐 <b>Добро пожаловать!</b> 🔐\n\n"
+        "Для доступа к приватной группе нужна подписка.\n\n"
+        "💎 <b>Способ оплаты:</b> Криптовалюта (BTC, ETH, USDT)"
+    ),
+    'choose_plan': (
+        "📋 <b>Выберите план подписки:</b>\n\n"
+        "🔹 <b>1 месяц</b> — $10\n"
+        "🔹 <b>3 месяца</b> — $25 (экономия 17%)\n\n"
+        "После оплаты вы получите доступ к приватной группе."
     ),
     'help': (
-        "📖 <b>Bot Help</b>\n\n"
-        "🔹 <b>How to get access:</b>\n"
-        "1. Click 'Pay with Crypto'\n"
-        "2. Send payment to one of the wallet addresses\n"
-        "3. Click 'I've paid' button\n"
-        "4. Wait for automatic blockchain verification\n"
-        "5. Receive your one-time invite link\n\n"
-        "🔹 <b>Supported cryptocurrencies:</b>\n"
+        "📖 <b>Помощь</b>\n\n"
+        "🔹 <b>Как получить доступ:</b>\n"
+        "1. Выберите план подписки\n"
+        "2. Оплатите криптовалютой\n"
+        "3. Нажмите 'Я оплатил'\n"
+        "4. Дождитесь автоматической проверки\n"
+        "5. Получите ссылку-приглашение\n\n"
+        "🔹 <b>Принимаемые криптовалюты:</b>\n"
         "• ₿ Bitcoin (BTC)\n"
         "• Ξ Ethereum (ETH)\n"
         "• 💵 USDT (TRC20 / ERC20)\n\n"
-        "⚠️ <b>Important:</b>\n"
-        "• Invite links are one-time use only\n"
-        "• Links expire after 24 hours\n"
-        "• Contact admin if you have issues"
+        "⚠️ <b>Важно:</b>\n"
+        "• Ссылки одноразовые\n"
+        "• После истечения подписки доступ закрывается\n"
+        "• По вопросам пишите админу"
     ),
     'crypto_payment': (
-        "₿ <b>Cryptocurrency Payment</b>\n\n"
-        "💰 <b>Amount:</b> ${amount:.2f} {currency}\n\n"
-        "📝 <b>Send payment to one of these addresses:</b>\n\n"
+        "₿ <b>Оплата криптовалютой</b>\n\n"
+        "📋 <b>План:</b> {plan_name}\n"
+        "💰 <b>Сумма:</b> ${amount:.2f} USD\n\n"
+        "📝 <b>Отправьте оплату на один из адресов:</b>\n\n"
     ),
     'crypto_warning': (
-        "📋 <b>Payment ID:</b> <code>{payment_id}</code>\n\n"
-        "⚠️ <b>IMPORTANT - Choose correct network!</b>\n"
-        "• USDT TRC20 → First address (TRON)\n"
-        "• USDT ERC20 / ETH → Second address (Ethereum)\n"
-        "• BTC → Third address (Bitcoin)\n\n"
-        "❌ Wrong network = lost funds!\n\n"
-        "⏱ After payment, click 'I've paid'\n"
-        "🔍 Auto-verification takes 2-5 minutes"
+        "📋 <b>ID платежа:</b> <code>{payment_id}</code>\n\n"
+        "⚠️ <b>ВАЖНО - Выберите правильную сеть!</b>\n"
+        "• USDT TRC20 → Первый адрес (TRON)\n"
+        "• USDT ERC20 / ETH → Второй адрес (Ethereum)\n"
+        "• BTC → Третий адрес (Bitcoin)\n\n"
+        "❌ Неправильная сеть = потеря средств!\n\n"
+        "⏱ После оплаты нажмите 'Я оплатил'\n"
+        "🔍 Автопроверка занимает 2-5 минут"
     ),
     'payment_confirmed': (
-        "✅ <b>Payment confirmed!</b>\n\n"
-        "Your payment was verified on blockchain.\n\n"
-        "🔗 <b>Here's your one-time invite link:</b>\n"
-        "This link can only be used once and expires in 24 hours.\n\n"
-        "Click the button below to join the group!"
+        "✅ <b>Оплата подтверждена!</b>\n\n"
+        "Ваш платёж проверен в блокчейне.\n"
+        "Подписка активирована! 🎉\n\n"
+        "🔗 <b>Ваша одноразовая ссылка:</b>\n"
+        "Ссылка работает только 1 раз и истекает через 24 часа.\n\n"
+        "Нажмите кнопку чтобы присоединиться!"
     ),
     'invite_link_sent': (
-        "🔗 <b>Your Invite Link</b>\n\n"
-        "⚠️ <b>Important:</b>\n"
-        "• This link works only ONCE\n"
-        "• Expires in {hours} hours\n"
-        "• Don't share it with anyone!\n\n"
-        "Click the button to join:"
+        "🔗 <b>Ваша ссылка-приглашение</b>\n\n"
+        "⚠️ <b>Важно:</b>\n"
+        "• Ссылка работает только ОДИН раз\n"
+        "• Истекает через {hours} часов\n"
+        "• Не передавайте никому!\n\n"
+        "Нажмите кнопку чтобы войти:"
+    ),
+    'subscription_info': (
+        "📊 <b>Ваша подписка</b>\n\n"
+        "📋 <b>План:</b> {plan_name}\n"
+        "📅 <b>Активна до:</b> {expires_at}\n"
+        "⏳ <b>Осталось дней:</b> {days_left}\n\n"
+        "Для продления выберите новый план."
+    ),
+    'subscription_expired': (
+        "⚠️ <b>Подписка истекла</b>\n\n"
+        "Ваша подписка закончилась.\n"
+        "Для продолжения доступа оформите новую подписку."
+    ),
+    'subscription_expiring_soon': (
+        "⏰ <b>Подписка скоро истекает!</b>\n\n"
+        "Ваша подписка истекает через {days} дней.\n"
+        "Продлите сейчас чтобы не потерять доступ!"
+    ),
+    'user_kicked': (
+        "❌ <b>Доступ закрыт</b>\n\n"
+        "Ваша подписка истекла и вы были удалены из группы.\n\n"
+        "Чтобы вернуть доступ, оформите новую подписку."
     ),
     'invite_already_used': (
-        "⚠️ <b>Link already used</b>\n\n"
-        "Your invite link has already been used.\n\n"
-        "If you haven't joined the group yet, contact admin:\n"
+        "⚠️ <b>Ссылка уже использована</b>\n\n"
+        "Ваша ссылка уже была использована.\n\n"
+        "Если вы не присоединились к группе, напишите админу:\n"
         "👤 @{admin_username}"
-    ),
-    'waiting_confirmation': (
-        "⏳ <b>Checking payment...</b>\n\n"
-        "📋 <b>Payment ID:</b> <code>{payment_id}</code>\n\n"
-        "🔍 Scanning blockchain for your transaction...\n"
-        "This usually takes 2-5 minutes.\n\n"
-        "You'll receive your invite link once confirmed."
     ),
     'network_error': (
-        "⚠️ <b>Verification Error</b>\n\n"
-        "We couldn't verify your payment due to a network error.\n\n"
-        "📋 <b>Payment ID:</b> <code>{payment_id}</code>\n\n"
-        "Please contact admin for manual verification:\n"
+        "⚠️ <b>Ошибка проверки</b>\n\n"
+        "Не удалось проверить платёж из-за ошибки сети.\n\n"
+        "📋 <b>ID платежа:</b> <code>{payment_id}</code>\n\n"
+        "Напишите админу для ручной проверки:\n"
         "👤 @{admin_username}\n\n"
-        "Provide your Payment ID and transaction hash."
+        "Укажите ID платежа и хэш транзакции."
     ),
     'transaction_not_found': (
-        "🔍 <b>Transaction not found yet</b>\n\n"
-        "📋 <b>Payment ID:</b> <code>{payment_id}</code>\n\n"
-        "If you've already sent the payment:\n"
-        "• Wait a few more minutes for blockchain confirmation\n"
-        "• Check that you used the correct network\n"
-        "• Verify the payment amount is correct\n\n"
-        "Still having issues? Contact admin:\n"
+        "🔍 <b>Транзакция не найдена</b>\n\n"
+        "📋 <b>ID платежа:</b> <code>{payment_id}</code>\n\n"
+        "Если вы уже отправили платёж:\n"
+        "• Подождите несколько минут\n"
+        "• Проверьте правильность сети\n"
+        "• Проверьте сумму платежа\n\n"
+        "Проблемы? Напишите админу:\n"
         "👤 @{admin_username}"
     ),
-    'already_has_access': "✅ You already have access! Click 'Get Invite Link' to get your link.",
+    'already_has_access': "✅ У вас уже есть доступ! Нажмите 'Получить ссылку'.",
     'message_response': (
-        "💬 Thanks for your message!\n\n"
-        "Use the buttons below for navigation."
+        "💬 Спасибо за сообщение!\n\n"
+        "Используйте кнопки для навигации."
     ),
     'admin_notification': (
-        "🔔 <b>Payment needs manual check</b>\n\n"
-        "👤 <b>User:</b> @{username}\n"
+        "🔔 <b>Требуется ручная проверка</b>\n\n"
+        "👤 <b>Пользователь:</b> @{username}\n"
         "🆔 <b>ID:</b> {user_id}\n"
-        "📋 <b>Payment ID:</b> <code>{payment_id}</code>\n"
-        "⚠️ <b>Reason:</b> {reason}\n\n"
-        "To confirm: /confirm {payment_id}"
+        "📋 <b>ID платежа:</b> <code>{payment_id}</code>\n"
+        "⚠️ <b>Причина:</b> {reason}\n\n"
+        "Для подтверждения: /confirm {payment_id}"
     ),
     'admin_payment_confirmed': (
-        "✅ <b>Payment auto-confirmed</b>\n\n"
-        "👤 <b>User:</b> @{username}\n"
+        "✅ <b>Платёж подтверждён</b>\n\n"
+        "👤 <b>Пользователь:</b> @{username}\n"
         "🆔 <b>ID:</b> {user_id}\n"
-        "📋 <b>Payment ID:</b> <code>{payment_id}</code>\n"
-        "🔗 Invite link sent to user"
+        "📋 <b>ID платежа:</b> <code>{payment_id}</code>\n"
+        "🔗 Ссылка отправлена пользователю"
+    ),
+    'admin_user_kicked': (
+        "👢 <b>Пользователь удалён</b>\n\n"
+        "👤 <b>Пользователь:</b> @{username}\n"
+        "🆔 <b>ID:</b> {user_id}\n"
+        "📋 <b>Причина:</b> Подписка истекла"
     ),
     'error_creating_invite': (
-        "⚠️ <b>Error creating invite link</b>\n\n"
-        "Please contact admin for assistance."
+        "⚠️ <b>Ошибка создания ссылки</b>\n\n"
+        "Пожалуйста, напишите админу."
     ),
     'payment_confirmed_invite_error': (
-        "✅ Payment confirmed but error creating invite.\n"
-        "Please contact admin."
+        "✅ Платёж подтверждён, но ошибка создания ссылки.\n"
+        "Напишите админу."
     )
 }
-

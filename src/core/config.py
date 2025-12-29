@@ -10,13 +10,33 @@ load_dotenv()
 # Bot token
 BOT_TOKEN = os.getenv('TELEGRAM_BOT_TOKEN')
 
-# Access price configuration
+# Admin configuration
+ADMIN_ID = os.getenv('ADMIN_ID', '998336047')  # BIG RUSSIAN BOSS
+ADMIN_USERNAME = os.getenv('ADMIN_USERNAME', 'admin')
+
+# Subscription plans (prices in USD)
+SUBSCRIPTION_PLANS = {
+    '1_month': {
+        'name': '1 Month',
+        'duration_days': 30,
+        'price': 10.0,
+        'currency': 'USD'
+    },
+    '3_months': {
+        'name': '3 Months',
+        'duration_days': 90,
+        'price': 25.0,
+        'currency': 'USD'
+    }
+}
+
+# Default plan for backward compatibility
 ACCESS_PRICE = {
-    'amount': 10.0,  # Amount in USD
+    'amount': 10.0,
     'currency': 'USD'
 }
 
-# Crypto wallet configurations with network details
+# Crypto wallet configurations (NO CARDS - crypto only!)
 CRYPTO_WALLETS = {
     'USDT_TRC20': {
         'address': os.getenv('USDT_TRC20_WALLET', 'TYwoGrDAoVRZFjmkV65R1Nzw4zi75Ta4sw'),
@@ -38,12 +58,6 @@ CRYPTO_WALLETS = {
 # Private group ID (can be obtained via @userinfobot)
 PRIVATE_GROUP_ID = os.getenv('PRIVATE_GROUP_ID', '')
 
-# Admin ID for support and manual confirmation
-ADMIN_ID = os.getenv('ADMIN_ID', '')
-
-# Admin username for support contact (without @)
-ADMIN_USERNAME = os.getenv('ADMIN_USERNAME', 'admin')
-
 # Database URL (provided by Heroku automatically)
 DATABASE_URL = os.getenv('DATABASE_URL', '')
 
@@ -61,3 +75,8 @@ def get_admin_contact() -> str:
         return f"https://t.me/{ADMIN_USERNAME}"
     return ""
 
+
+def get_plan_price(plan_id: str) -> float:
+    """Get price for a subscription plan."""
+    plan = SUBSCRIPTION_PLANS.get(plan_id)
+    return plan['price'] if plan else ACCESS_PRICE['amount']

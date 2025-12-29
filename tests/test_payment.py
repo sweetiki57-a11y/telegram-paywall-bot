@@ -3,14 +3,16 @@ Tests for payment service.
 Run with: pytest tests/test_payment.py -v
 """
 import os
+import json
 import unittest
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timedelta
 
 # Ensure JSON mode
 os.environ['DATABASE_URL'] = ''
 
 from src.services import payment
+from src.core import config
 
 
 class TestPaymentModule(unittest.TestCase):
@@ -19,16 +21,44 @@ class TestPaymentModule(unittest.TestCase):
     def setUp(self):
         """Set up test fixtures."""
         self.payments_file = payment.PAYMENTS_FILE
+        self.subscriptions_file = payment.SUBSCRIPTIONS_FILE
+        
         if self.payments_file.exists():
             self.payments_file.rename(self.payments_file.with_suffix('.json.bak'))
+        if self.subscriptions_file.exists():
+            self.subscriptions_file.rename(self.subscriptions_file.with_suffix('.json.sub.bak'))
     
     def tearDown(self):
         """Clean up after tests."""
         if self.payments_file.exists():
             self.payments_file.unlink()
+        if self.subscriptions_file.exists():
+            self.subscriptions_file.unlink()
+            
         backup_file = self.payments_file.with_suffix('.json.bak')
         if backup_file.exists():
             backup_file.rename(self.payments_file)
+        sub_backup = self.subscriptions_file.with_suffix('.json.sub.bak')
+        if sub_backup.exists():
+            sub_backup.rename(self.subscriptions_file)
+    
+    def _create_subscription(self, user_id: int, is_active: bool = True, days_left: int = 30):
+        """Helper to create a subscription in JSON mode."""
+        subs = {}
+        if self.subscriptions_file.exists():
+            with open(self.subscriptions_file, 'r') as f:
+                subs = json.load(f)
+        
+        expires_at = datetime.now() + timedelta(days=days_left)
+        subs[str(user_id)] = {
+            'user_id': user_id,
+            'plan_id': '1_month',
+            'is_active': is_active,
+            'expires_at': expires_at.isoformat()
+        }
+        
+        with open(self.subscriptions_file, 'w') as f:
+            json.dump(subs, f)
     
     def test_create_payment(self):
         """Test payment creation."""
@@ -42,6 +72,14 @@ class TestPaymentModule(unittest.TestCase):
         self.assertEqual(payment_data['user_id'], 12345)
         self.assertEqual(payment_data['username'], "test_user")
         self.assertEqual(payment_data['status'], "pending")
+    
+    def test_create_payment_with_plan(self):
+        """Test payment creation with specific plan."""
+        payment_id = payment.create_payment(12345, "test_user", "3_months")
+        
+        payment_data = payment.get_payment(payment_id)
+        self.assertEqual(payment_data['plan_id'], "3_months")
+        self.assertEqual(payment_data['amount'], 25.0)
     
     def test_confirm_payment(self):
         """Test payment confirmation."""
@@ -74,21 +112,23 @@ class TestPaymentModule(unittest.TestCase):
         result = payment.reject_payment("nonexistent123")
         self.assertFalse(result)
     
-    def test_has_access_no_payment(self):
-        """Test access check without payment."""
+    def test_has_access_no_subscription(self):
+        """Test access check without subscription."""
         self.assertFalse(payment.has_access(99999))
     
-    def test_has_access_with_confirmed_payment(self):
-        """Test access check with confirmed payment."""
-        payment_id = payment.create_payment(12345, "test_user")
-        payment.confirm_payment(payment_id)
-        
+    def test_has_access_with_active_subscription(self):
+        """Test access check with active subscription."""
+        self._create_subscription(12345, is_active=True, days_left=30)
         self.assertTrue(payment.has_access(12345))
     
-    def test_has_access_with_pending_payment(self):
-        """Test access check with pending payment."""
-        payment.create_payment(12345, "test_user")
-        
+    def test_has_access_with_expired_subscription(self):
+        """Test access check with expired subscription."""
+        self._create_subscription(12345, is_active=True, days_left=-1)
+        self.assertFalse(payment.has_access(12345))
+    
+    def test_has_access_with_inactive_subscription(self):
+        """Test access check with inactive subscription."""
+        self._create_subscription(12345, is_active=False, days_left=30)
         self.assertFalse(payment.has_access(12345))
     
     def test_get_user_payment(self):
@@ -161,16 +201,44 @@ class TestIntegration(unittest.TestCase):
     def setUp(self):
         """Set up test fixtures."""
         self.payments_file = payment.PAYMENTS_FILE
+        self.subscriptions_file = payment.SUBSCRIPTIONS_FILE
+        
         if self.payments_file.exists():
             self.payments_file.rename(self.payments_file.with_suffix('.json.bak'))
+        if self.subscriptions_file.exists():
+            self.subscriptions_file.rename(self.subscriptions_file.with_suffix('.json.sub.bak'))
     
     def tearDown(self):
         """Clean up after tests."""
         if self.payments_file.exists():
             self.payments_file.unlink()
+        if self.subscriptions_file.exists():
+            self.subscriptions_file.unlink()
+            
         backup_file = self.payments_file.with_suffix('.json.bak')
         if backup_file.exists():
             backup_file.rename(self.payments_file)
+        sub_backup = self.subscriptions_file.with_suffix('.json.sub.bak')
+        if sub_backup.exists():
+            sub_backup.rename(self.subscriptions_file)
+    
+    def _create_subscription(self, user_id: int, is_active: bool = True, days_left: int = 30):
+        """Helper to create a subscription in JSON mode."""
+        subs = {}
+        if self.subscriptions_file.exists():
+            with open(self.subscriptions_file, 'r') as f:
+                subs = json.load(f)
+        
+        expires_at = datetime.now() + timedelta(days=days_left)
+        subs[str(user_id)] = {
+            'user_id': user_id,
+            'plan_id': '1_month',
+            'is_active': is_active,
+            'expires_at': expires_at.isoformat()
+        }
+        
+        with open(self.subscriptions_file, 'w') as f:
+            json.dump(subs, f)
     
     def test_full_payment_flow(self):
         """Test complete payment flow."""
@@ -178,20 +246,23 @@ class TestIntegration(unittest.TestCase):
         payment_id = payment.create_payment(12345, "test_user")
         self.assertIsNotNone(payment_id)
         
-        # 2. Check user doesn't have access yet
+        # 2. Check user doesn't have access yet (no subscription)
         self.assertFalse(payment.has_access(12345))
         
         # 3. Confirm payment
         result = payment.confirm_payment(payment_id)
         self.assertTrue(result)
         
-        # 4. Check user now has access
+        # 4. Create subscription (normally done by callback handler)
+        self._create_subscription(12345, is_active=True, days_left=30)
+        
+        # 5. Check user now has access
         self.assertTrue(payment.has_access(12345))
         
-        # 5. Mark as processed
+        # 6. Mark as processed
         payment.mark_payment_processed(payment_id)
         
-        # 6. Verify payment data
+        # 7. Verify payment data
         payment_data = payment.get_payment(payment_id)
         self.assertEqual(payment_data['status'], 'confirmed')
         self.assertTrue(payment_data.get('processed', False))
@@ -215,6 +286,10 @@ class TestIntegration(unittest.TestCase):
         payment.confirm_payment(payment_ids[0])
         payment.confirm_payment(payment_ids[1])
         
+        # Create subscriptions for confirmed
+        self._create_subscription(11111, is_active=True, days_left=30)
+        self._create_subscription(22222, is_active=True, days_left=30)
+        
         # Check access
         self.assertTrue(payment.has_access(11111))
         self.assertTrue(payment.has_access(22222))
@@ -234,7 +309,7 @@ class TestIntegration(unittest.TestCase):
         result = payment.reject_payment(payment_id)
         self.assertTrue(result)
         
-        # User should not have access
+        # User should not have access (no subscription)
         self.assertFalse(payment.has_access(12345))
         
         # Check payment status
@@ -244,4 +319,3 @@ class TestIntegration(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
-

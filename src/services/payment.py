@@ -6,10 +6,10 @@ import json
 import hashlib
 import logging
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Optional, Dict, List
 
-from src.core.config import DATABASE_URL
+from src.core.config import DATABASE_URL, SUBSCRIPTION_PLANS
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +24,7 @@ else:
 
 # JSON fallback for local development
 PAYMENTS_FILE = Path('payments.json')
+SUBSCRIPTIONS_FILE = Path('subscriptions.json')
 
 
 def _load_json_payments() -> Dict:
@@ -43,6 +44,23 @@ def _save_json_payments(payments: Dict) -> None:
         json.dump(payments, f, ensure_ascii=False, indent=2)
 
 
+def _load_json_subscriptions() -> Dict:
+    """Load subscriptions from JSON file."""
+    if not SUBSCRIPTIONS_FILE.exists():
+        return {}
+    try:
+        with open(SUBSCRIPTIONS_FILE, 'r', encoding='utf-8') as f:
+            return json.load(f)
+    except (json.JSONDecodeError, IOError):
+        return {}
+
+
+def _save_json_subscriptions(subs: Dict) -> None:
+    """Save subscriptions to JSON file."""
+    with open(SUBSCRIPTIONS_FILE, 'w', encoding='utf-8') as f:
+        json.dump(subs, f, ensure_ascii=False, indent=2)
+
+
 # Public API - works with both DB and JSON
 
 def init():
@@ -51,10 +69,13 @@ def init():
         db.init_db()
 
 
-def create_payment(user_id: int, username: str) -> str:
+def create_payment(user_id: int, username: str, plan_id: str = '1_month') -> str:
     """Create a new payment record."""
+    plan = SUBSCRIPTION_PLANS.get(plan_id, SUBSCRIPTION_PLANS['1_month'])
+    amount = plan['price']
+    
     if USE_DATABASE:
-        return db.create_payment(user_id, username)
+        return db.create_payment(user_id, username, plan_id, amount)
     
     # JSON fallback
     payments = _load_json_payments()
@@ -67,6 +88,8 @@ def create_payment(user_id: int, username: str) -> str:
         'payment_id': payment_id,
         'user_id': user_id,
         'username': username,
+        'plan_id': plan_id,
+        'amount': amount,
         'status': 'pending',
         'created_at': datetime.now().isoformat(),
         'confirmed_at': None,
@@ -127,15 +150,17 @@ def mark_payment_processed(payment_id: str) -> bool:
 
 
 def has_access(user_id: int) -> bool:
-    """Check if user has access."""
+    """Check if user has access (active subscription)."""
     if USE_DATABASE:
         return db.has_access(user_id)
     
-    payments = _load_json_payments()
-    return any(
-        p['user_id'] == user_id and p['status'] == 'confirmed'
-        for p in payments.values()
-    )
+    # JSON fallback - check subscriptions
+    subs = _load_json_subscriptions()
+    user_sub = subs.get(str(user_id))
+    if user_sub and user_sub.get('is_active'):
+        expires_at = datetime.fromisoformat(user_sub['expires_at'])
+        return expires_at > datetime.now()
+    return False
 
 
 def get_user_payment(user_id: int) -> Optional[Dict]:
@@ -204,4 +229,3 @@ def save_payments(payments: Dict) -> None:
     """Save payments (legacy, JSON only)."""
     if not USE_DATABASE:
         _save_json_payments(payments)
-

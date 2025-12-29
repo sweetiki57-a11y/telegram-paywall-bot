@@ -1,9 +1,9 @@
 """
 Database module for PostgreSQL connection and operations.
-Provides persistent storage for payments and invite links.
+Provides persistent storage for payments, subscriptions, and invite links.
 """
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Optional, Dict, List
 from contextlib import contextmanager
 
@@ -50,10 +50,27 @@ def init_db():
                 payment_id VARCHAR(12) UNIQUE NOT NULL,
                 user_id BIGINT NOT NULL,
                 username VARCHAR(255),
+                plan_id VARCHAR(20) DEFAULT '1_month',
+                amount DECIMAL(10, 2),
                 status VARCHAR(20) DEFAULT 'pending',
                 created_at TIMESTAMP DEFAULT NOW(),
                 confirmed_at TIMESTAMP,
                 processed BOOLEAN DEFAULT FALSE
+            )
+        """)
+        
+        # Create subscriptions table (allowlist with expiry)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS subscriptions (
+                id SERIAL PRIMARY KEY,
+                user_id BIGINT UNIQUE NOT NULL,
+                username VARCHAR(255),
+                plan_id VARCHAR(20) NOT NULL,
+                payment_id VARCHAR(12) REFERENCES payments(payment_id),
+                started_at TIMESTAMP DEFAULT NOW(),
+                expires_at TIMESTAMP NOT NULL,
+                is_active BOOLEAN DEFAULT TRUE,
+                created_at TIMESTAMP DEFAULT NOW()
             )
         """)
         
@@ -81,15 +98,35 @@ def init_db():
             ON payments(status)
         """)
         cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_subscriptions_user_id 
+            ON subscriptions(user_id)
+        """)
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_subscriptions_expires_at 
+            ON subscriptions(expires_at)
+        """)
+        cursor.execute("""
             CREATE INDEX IF NOT EXISTS idx_invite_links_user_id 
             ON invite_links(user_id)
         """)
         
+        # Add new columns if they don't exist (for migration)
+        try:
+            cursor.execute("""
+                ALTER TABLE payments ADD COLUMN IF NOT EXISTS plan_id VARCHAR(20) DEFAULT '1_month'
+            """)
+            cursor.execute("""
+                ALTER TABLE payments ADD COLUMN IF NOT EXISTS amount DECIMAL(10, 2)
+            """)
+        except Exception:
+            pass  # Column might already exist
+        
         logger.info("✅ Database tables initialized")
 
 
-# Payment operations
-def create_payment(user_id: int, username: str) -> str:
+# ============== Payment operations ==============
+
+def create_payment(user_id: int, username: str, plan_id: str = '1_month', amount: float = 10.0) -> str:
     """Create a new payment record."""
     import hashlib
     
@@ -100,10 +137,10 @@ def create_payment(user_id: int, username: str) -> str:
     with get_db() as conn:
         cursor = conn.cursor()
         cursor.execute("""
-            INSERT INTO payments (payment_id, user_id, username, status, created_at)
-            VALUES (%s, %s, %s, 'pending', NOW())
+            INSERT INTO payments (payment_id, user_id, username, plan_id, amount, status, created_at)
+            VALUES (%s, %s, %s, %s, %s, 'pending', NOW())
             RETURNING payment_id
-        """, (payment_id, user_id, username))
+        """, (payment_id, user_id, username, plan_id, amount))
         
         result = cursor.fetchone()
         return result['payment_id']
@@ -181,11 +218,6 @@ def get_user_confirmed_payment(user_id: int) -> Optional[Dict]:
         return dict(result) if result else None
 
 
-def has_access(user_id: int) -> bool:
-    """Check if user has access (confirmed payment)."""
-    return get_user_confirmed_payment(user_id) is not None
-
-
 def get_pending_payments() -> List[Dict]:
     """Get all pending payments."""
     with get_db() as conn:
@@ -231,7 +263,140 @@ def get_payment_stats() -> Dict:
         }
 
 
-# Invite link operations
+# ============== Subscription operations ==============
+
+def create_subscription(
+    user_id: int, 
+    username: str, 
+    plan_id: str, 
+    payment_id: str,
+    duration_days: int
+) -> int:
+    """Create or update user subscription."""
+    expires_at = datetime.now() + timedelta(days=duration_days)
+    
+    with get_db() as conn:
+        cursor = conn.cursor()
+        
+        # Upsert - update if exists, insert if not
+        cursor.execute("""
+            INSERT INTO subscriptions (user_id, username, plan_id, payment_id, started_at, expires_at, is_active)
+            VALUES (%s, %s, %s, %s, NOW(), %s, TRUE)
+            ON CONFLICT (user_id) 
+            DO UPDATE SET 
+                plan_id = EXCLUDED.plan_id,
+                payment_id = EXCLUDED.payment_id,
+                started_at = NOW(),
+                expires_at = EXCLUDED.expires_at,
+                is_active = TRUE
+            RETURNING id
+        """, (user_id, username, plan_id, payment_id, expires_at))
+        
+        result = cursor.fetchone()
+        logger.info(f"✅ Subscription created for user {user_id}, expires: {expires_at}")
+        return result['id']
+
+
+def get_user_subscription(user_id: int) -> Optional[Dict]:
+    """Get user's active subscription."""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT * FROM subscriptions 
+            WHERE user_id = %s AND is_active = TRUE
+            LIMIT 1
+        """, (user_id,))
+        
+        result = cursor.fetchone()
+        return dict(result) if result else None
+
+
+def has_active_subscription(user_id: int) -> bool:
+    """Check if user has active (non-expired) subscription."""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT id FROM subscriptions 
+            WHERE user_id = %s 
+              AND is_active = TRUE 
+              AND expires_at > NOW()
+            LIMIT 1
+        """, (user_id,))
+        
+        return cursor.fetchone() is not None
+
+
+def has_access(user_id: int) -> bool:
+    """Check if user has access (active subscription)."""
+    return has_active_subscription(user_id)
+
+
+def get_expired_subscriptions() -> List[Dict]:
+    """Get all expired but still active subscriptions (need to be kicked)."""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT * FROM subscriptions 
+            WHERE is_active = TRUE AND expires_at <= NOW()
+            ORDER BY expires_at ASC
+        """)
+        
+        return [dict(row) for row in cursor.fetchall()]
+
+
+def deactivate_subscription(user_id: int) -> bool:
+    """Deactivate user's subscription."""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            UPDATE subscriptions 
+            SET is_active = FALSE
+            WHERE user_id = %s
+            RETURNING id
+        """, (user_id,))
+        
+        result = cursor.fetchone()
+        if result:
+            logger.info(f"❌ Subscription deactivated for user {user_id}")
+        return result is not None
+
+
+def get_subscription_stats() -> Dict:
+    """Get subscription statistics."""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT 
+                COUNT(*) as total,
+                COUNT(*) FILTER (WHERE is_active = TRUE AND expires_at > NOW()) as active,
+                COUNT(*) FILTER (WHERE is_active = TRUE AND expires_at <= NOW()) as expired,
+                COUNT(*) FILTER (WHERE is_active = FALSE) as deactivated
+            FROM subscriptions
+        """)
+        
+        result = cursor.fetchone()
+        return dict(result) if result else {
+            'total': 0, 'active': 0, 'expired': 0, 'deactivated': 0
+        }
+
+
+def get_expiring_soon_subscriptions(days: int = 3) -> List[Dict]:
+    """Get subscriptions expiring within specified days."""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT * FROM subscriptions 
+            WHERE is_active = TRUE 
+              AND expires_at > NOW()
+              AND expires_at <= NOW() + INTERVAL '%s days'
+            ORDER BY expires_at ASC
+        """, (days,))
+        
+        return [dict(row) for row in cursor.fetchall()]
+
+
+# ============== Invite link operations ==============
+
 def save_invite_link(
     payment_id: str, 
     user_id: int, 
@@ -318,4 +483,3 @@ def cleanup_expired_invites() -> int:
         if deleted > 0:
             logger.info(f"Cleaned up {deleted} expired invite links")
         return deleted
-

@@ -28,7 +28,11 @@ class TestMessages(unittest.TestCase):
             'payment_confirmed',
             'network_error',
             'transaction_not_found',
-            'invite_link_sent'
+            'invite_link_sent',
+            'choose_plan',
+            'subscription_info',
+            'subscription_expired',
+            'user_kicked'
         ]
         
         for key in required_keys:
@@ -36,17 +40,32 @@ class TestMessages(unittest.TestCase):
     
     def test_messages_formatting(self):
         """Test that message templates can be formatted."""
-        # Test welcome_no_access formatting
-        message = MESSAGES['welcome_no_access'].format(
-            amount=10.0,
-            currency='USD'
+        # Test crypto_payment formatting
+        message = MESSAGES['crypto_payment'].format(
+            plan_name='1 Month',
+            amount=10.0
         )
-        self.assertIn('$10.00', message)
-        self.assertIn('USD', message)
+        self.assertIn('1 Month', message)
+        self.assertIn('10.00', message)
         
         # Test invite_link_sent formatting
         message = MESSAGES['invite_link_sent'].format(hours=24)
         self.assertIn('24', message)
+    
+    def test_subscription_messages(self):
+        """Test subscription-related message templates."""
+        # Test subscription_info
+        message = MESSAGES['subscription_info'].format(
+            plan_name='1 Month',
+            expires_at='01.02.2025',
+            days_left=30
+        )
+        self.assertIn('1 Month', message)
+        self.assertIn('30', message)
+        
+        # Test subscription_expiring_soon
+        message = MESSAGES['subscription_expiring_soon'].format(days=3)
+        self.assertIn('3', message)
 
 
 class TestOneTimeInvites(unittest.TestCase):
@@ -118,6 +137,24 @@ class TestBotHelpers(unittest.TestCase):
             self.assertEqual(link, '')
 
 
+class TestSubscriptionPlans(unittest.TestCase):
+    """Tests for subscription plan configuration."""
+    
+    def test_plans_exist(self):
+        """Test that subscription plans exist."""
+        self.assertIn('1_month', config.SUBSCRIPTION_PLANS)
+        self.assertIn('3_months', config.SUBSCRIPTION_PLANS)
+    
+    def test_plan_prices(self):
+        """Test plan prices."""
+        self.assertEqual(config.SUBSCRIPTION_PLANS['1_month']['price'], 10.0)
+        self.assertEqual(config.SUBSCRIPTION_PLANS['3_months']['price'], 25.0)
+    
+    def test_plan_durations(self):
+        """Test plan durations."""
+        self.assertEqual(config.SUBSCRIPTION_PLANS['1_month']['duration_days'], 30)
+        self.assertEqual(config.SUBSCRIPTION_PLANS['3_months']['duration_days'], 90)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
-

@@ -1,8 +1,7 @@
 {
   "name": "Telegram Paywall Bot",
-  "description": "Monetize your private Telegram groups with automated crypto payments. Auto-verify blockchain transactions for BTC, ETH, and USDT.",
+  "description": "Monetize your private Telegram groups with crypto payments and one-time invite links",
   "repository": "https://github.com/yourusername/telegram-paywall-bot",
-  "logo": "https://raw.githubusercontent.com/yourusername/telegram-paywall-bot/main/logo.png",
   "keywords": [
     "telegram",
     "bot",
@@ -11,7 +10,7 @@
     "bitcoin",
     "ethereum",
     "usdt",
-    "payment"
+    "invite"
   ],
   "env": {
     "TELEGRAM_BOT_TOKEN": {
@@ -42,11 +41,21 @@
       "description": "Bitcoin wallet address",
       "required": false
     },
+    "INVITE_LINK_HOURS": {
+      "description": "How long invite links are valid (default: 24)",
+      "required": false,
+      "value": "24"
+    },
     "ETHERSCAN_API_KEY": {
-      "description": "Etherscan API key for better ETH transaction verification",
+      "description": "Etherscan API key for better ETH verification",
       "required": false
     }
   },
+  "addons": [
+    {
+      "plan": "heroku-postgresql:essential-0"
+    }
+  ],
   "formation": {
     "worker": {
       "quantity": 1,

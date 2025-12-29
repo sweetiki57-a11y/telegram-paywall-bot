@@ -40,3 +40,9 @@ ADMIN_ID = os.getenv('ADMIN_ID', '')
 
 # Admin username for support contact (without @)
 ADMIN_USERNAME = os.getenv('ADMIN_USERNAME', 'admin')
+
+# Database URL (provided by Heroku automatically)
+DATABASE_URL = os.getenv('DATABASE_URL', '')
+
+# Invite link settings
+INVITE_LINK_HOURS = int(os.getenv('INVITE_LINK_HOURS', '24'))

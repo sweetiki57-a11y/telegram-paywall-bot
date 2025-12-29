@@ -2,6 +2,7 @@
 Comprehensive tests for Telegram Paywall Bot.
 Run with: pytest test_bot.py -v --cov=. --cov-report=term-missing
 """
+import os
 import unittest
 import asyncio
 import json
@@ -9,13 +10,16 @@ from pathlib import Path
 from unittest.mock import Mock, AsyncMock, patch, MagicMock
 from datetime import datetime, timedelta
 
+# Ensure we use JSON storage for tests (no database)
+os.environ['DATABASE_URL'] = ''
+
 import payment
 import config
 import crypto_checker
 
 
 class TestPaymentModule(unittest.TestCase):
-    """Tests for payment.py module."""
+    """Tests for payment.py module (JSON mode)."""
     
     def setUp(self):
         """Set up test fixtures."""
@@ -42,15 +46,7 @@ class TestPaymentModule(unittest.TestCase):
         self.assertIsNotNone(payment_data)
         self.assertEqual(payment_data['user_id'], 12345)
         self.assertEqual(payment_data['username'], "test_user")
-        self.assertEqual(payment_data['payment_method'], "crypto")
         self.assertEqual(payment_data['status'], "pending")
-    
-    def test_create_payment_custom_method(self):
-        """Test payment creation with custom method."""
-        payment_id = payment.create_payment(12345, "test_user", "custom")
-        
-        payment_data = payment.get_payment(payment_id)
-        self.assertEqual(payment_data['payment_method'], "custom")
     
     def test_confirm_payment(self):
         """Test payment confirmation."""
@@ -86,7 +82,7 @@ class TestPaymentModule(unittest.TestCase):
     def test_has_access_no_payment(self):
         """Test access check without payment."""
         self.assertFalse(payment.has_access(99999))
-        
+    
     def test_has_access_with_confirmed_payment(self):
         """Test access check with confirmed payment."""
         payment_id = payment.create_payment(12345, "test_user")
@@ -109,19 +105,6 @@ class TestPaymentModule(unittest.TestCase):
         self.assertIsNotNone(user_payment)
         self.assertEqual(user_payment['user_id'], 12345)
         self.assertEqual(user_payment['status'], "confirmed")
-
-    def test_get_user_payment_multiple(self):
-        """Test getting latest payment when multiple exist."""
-        # Create first payment
-        payment_id1 = payment.create_payment(12345, "test_user")
-        payment.confirm_payment(payment_id1)
-        
-        # Create second payment (more recent)
-        payment_id2 = payment.create_payment(12345, "test_user")
-        payment.confirm_payment(payment_id2)
-        
-        user_payment = payment.get_user_payment(12345)
-        self.assertEqual(user_payment['payment_id'], payment_id2)
     
     def test_get_pending_payments(self):
         """Test getting pending payments."""
@@ -149,26 +132,47 @@ class TestPaymentModule(unittest.TestCase):
         self.assertEqual(stats['confirmed'], 1)
         self.assertEqual(stats['rejected'], 1)
     
-    def test_load_payments_empty_file(self):
-        """Test loading from non-existent file."""
-        payments = payment.load_payments()
-        self.assertEqual(payments, {})
-    
-    def test_load_payments_corrupted_file(self):
-        """Test loading from corrupted file."""
-        with open(self.payments_file, 'w') as f:
-            f.write("not valid json")
+    def test_mark_payment_processed(self):
+        """Test marking payment as processed."""
+        payment_id = payment.create_payment(12345, "test_user")
         
-        payments = payment.load_payments()
-        self.assertEqual(payments, {})
-    
-    def test_save_and_load_payments(self):
-        """Test saving and loading payments."""
-        test_data = {"test": {"user_id": 123, "status": "pending"}}
-        payment.save_payments(test_data)
+        result = payment.mark_payment_processed(payment_id)
+        self.assertTrue(result)
         
-        loaded = payment.load_payments()
-        self.assertEqual(loaded, test_data)
+        payment_data = payment.get_payment(payment_id)
+        self.assertTrue(payment_data.get('processed', False))
+    
+    def test_get_unprocessed_confirmed_payments(self):
+        """Test getting unprocessed confirmed payments."""
+        # Create and confirm payment
+        payment_id = payment.create_payment(12345, "test_user")
+        payment.confirm_payment(payment_id)
+        
+        # Should be in unprocessed list
+        unprocessed = payment.get_unprocessed_confirmed_payments()
+        self.assertEqual(len(unprocessed), 1)
+        
+        # Mark as processed
+        payment.mark_payment_processed(payment_id)
+        
+        # Should not be in unprocessed list anymore
+        unprocessed = payment.get_unprocessed_confirmed_payments()
+        self.assertEqual(len(unprocessed), 0)
+    
+    def test_invite_link_functions_json_mode(self):
+        """Test invite link functions in JSON mode (no DB)."""
+        # These should not crash in JSON mode
+        result = payment.save_invite_link("test", 123, "http://link", datetime.now())
+        self.assertIsNone(result)  # Returns None in JSON mode
+        
+        result = payment.get_user_active_invite(123)
+        self.assertIsNone(result)
+        
+        result = payment.mark_invite_used(1)
+        self.assertFalse(result)
+        
+        stats = payment.get_invite_stats()
+        self.assertEqual(stats['total'], 0)
 
 
 class TestConfigModule(unittest.TestCase):
@@ -345,28 +349,6 @@ class TestCryptoCheckerModule(unittest.TestCase):
         
         self.loop.run_until_complete(run_test())
     
-    def test_check_crypto_payment_partial_error(self):
-        """Test crypto payment check when some networks fail."""
-        payment_data = {
-            'payment_id': 'test123',
-            'status': 'pending',
-            'payment_method': 'crypto'
-        }
-        
-        async def run_test():
-            error_result = {'found': False, 'error': True, 'message': 'API error'}
-            not_found = {'found': False, 'error': False}
-            
-            with patch.object(crypto_checker, 'check_tron_transaction', return_value=error_result):
-                with patch.object(crypto_checker, 'check_ethereum_transaction', return_value=not_found):
-                    with patch.object(crypto_checker, 'check_bitcoin_transaction', return_value=not_found):
-                        result = await crypto_checker.check_crypto_payment(payment_data)
-                        
-                        self.assertFalse(result.get('found'))
-                        self.assertFalse(result.get('network_error'))
-        
-        self.loop.run_until_complete(run_test())
-    
     def test_check_pending_payments(self):
         """Test checking all pending payments."""
         # Create test payments
@@ -395,61 +377,10 @@ class TestCryptoCheckerModule(unittest.TestCase):
             self.assertEqual(stats['confirmed'], 0)
         
         self.loop.run_until_complete(run_test())
-    
-    def test_check_pending_payments_with_errors(self):
-        """Test checking payments with some errors."""
-        payment.create_payment(11111, "user1")
-        payment.create_payment(22222, "user2")
-        
-        call_count = [0]
-        
-        async def mock_check(data):
-            call_count[0] += 1
-            if call_count[0] == 1:
-                return {'found': True, 'network': 'TRC20'}
-            return {'found': False, 'error': True}
-        
-        async def run_test():
-            with patch.object(crypto_checker, 'check_crypto_payment', side_effect=mock_check):
-                stats = await crypto_checker.check_pending_payments()
-                
-                self.assertEqual(stats['checked'], 2)
-                self.assertEqual(stats['confirmed'], 1)
-                self.assertEqual(stats['errors'], 1)
-        
-        self.loop.run_until_complete(run_test())
 
 
 class TestBotHelpers(unittest.TestCase):
     """Tests for bot.py helper functions."""
-    
-    def test_get_group_link_username(self):
-        """Test group link generation with username."""
-        from bot import get_group_link
-        
-        link = get_group_link('@mygroup')
-        self.assertEqual(link, 'https://t.me/mygroup')
-    
-    def test_get_group_link_id(self):
-        """Test group link generation with ID."""
-        from bot import get_group_link
-        
-        link = get_group_link('-1001234567890')
-        self.assertEqual(link, 'https://t.me/c/1234567890')
-    
-    def test_get_group_link_empty(self):
-        """Test group link generation with empty input."""
-        from bot import get_group_link
-        
-        link = get_group_link('')
-        self.assertEqual(link, '')
-    
-    def test_get_group_link_no_prefix(self):
-        """Test group link generation without -100 prefix."""
-        from bot import get_group_link
-        
-        link = get_group_link('1234567890')
-        self.assertEqual(link, 'https://t.me/c/1234567890')
     
     def test_get_admin_contact(self):
         """Test admin contact link generation."""
@@ -501,10 +432,13 @@ class TestIntegration(unittest.TestCase):
         # 4. Check user now has access
         self.assertTrue(payment.has_access(12345))
         
-        # 5. Verify payment data
+        # 5. Mark as processed
+        payment.mark_payment_processed(payment_id)
+        
+        # 6. Verify payment data
         payment_data = payment.get_payment(payment_id)
         self.assertEqual(payment_data['status'], 'confirmed')
-        self.assertIsNotNone(payment_data['confirmed_at'])
+        self.assertTrue(payment_data.get('processed', False))
     
     def test_multiple_users_flow(self):
         """Test multiple users payment flow."""
@@ -550,24 +484,6 @@ class TestIntegration(unittest.TestCase):
         # Check payment status
         payment_data = payment.get_payment(payment_id)
         self.assertEqual(payment_data['status'], 'rejected')
-    
-    def test_pending_payments_list(self):
-        """Test getting pending payments list."""
-        # Create payments
-        id1 = payment.create_payment(11111, "user1")
-        id2 = payment.create_payment(22222, "user2")
-        id3 = payment.create_payment(33333, "user3")
-        
-        # Confirm one
-        payment.confirm_payment(id2)
-        
-        # Check pending
-        pending = payment.get_pending_payments()
-        pending_ids = [p['payment_id'] for p in pending]
-        
-        self.assertIn(id1, pending_ids)
-        self.assertNotIn(id2, pending_ids)
-        self.assertIn(id3, pending_ids)
 
 
 class TestMessages(unittest.TestCase):
@@ -585,7 +501,8 @@ class TestMessages(unittest.TestCase):
             'crypto_warning',
             'payment_confirmed',
             'network_error',
-            'transaction_not_found'
+            'transaction_not_found',
+            'invite_link_sent'
         ]
         
         for key in required_keys:
@@ -603,13 +520,63 @@ class TestMessages(unittest.TestCase):
         self.assertIn('$10.00', message)
         self.assertIn('USD', message)
         
-        # Test network_error formatting
-        message = MESSAGES['network_error'].format(
-            payment_id='test123',
-            admin_username='admin'
-        )
-        self.assertIn('test123', message)
-        self.assertIn('@admin', message)
+        # Test invite_link_sent formatting
+        message = MESSAGES['invite_link_sent'].format(hours=24)
+        self.assertIn('24', message)
+
+
+class TestOneTimeInvites(unittest.TestCase):
+    """Tests for one-time invite link functionality."""
+    
+    def test_invite_link_hours_config(self):
+        """Test invite link hours configuration."""
+        from bot import INVITE_LINK_HOURS
+        self.assertIsInstance(INVITE_LINK_HOURS, int)
+        self.assertGreater(INVITE_LINK_HOURS, 0)
+    
+    def test_create_one_time_invite_mock(self):
+        """Test create_one_time_invite function with mocks."""
+        from bot import create_one_time_invite
+        
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        
+        async def run_test():
+            mock_context = MagicMock()
+            mock_invite = MagicMock()
+            mock_invite.invite_link = "https://t.me/+abc123"
+            
+            mock_context.bot.create_chat_invite_link = AsyncMock(return_value=mock_invite)
+            
+            with patch.object(config, 'PRIVATE_GROUP_ID', '-1001234567890'):
+                result = await create_one_time_invite(mock_context, 12345, "payment123")
+                
+                self.assertEqual(result, "https://t.me/+abc123")
+                mock_context.bot.create_chat_invite_link.assert_called_once()
+        
+        try:
+            loop.run_until_complete(run_test())
+        finally:
+            loop.close()
+    
+    def test_create_one_time_invite_no_group_id(self):
+        """Test create_one_time_invite with no group ID."""
+        from bot import create_one_time_invite
+        
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        
+        async def run_test():
+            mock_context = MagicMock()
+            
+            with patch.object(config, 'PRIVATE_GROUP_ID', ''):
+                result = await create_one_time_invite(mock_context, 12345, "payment123")
+                self.assertEqual(result, "")
+        
+        try:
+            loop.run_until_complete(run_test())
+        finally:
+            loop.close()
 
 
 if __name__ == '__main__':

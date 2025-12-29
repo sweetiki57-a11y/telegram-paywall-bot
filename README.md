@@ -1,14 +1,13 @@
 # 🔐 Telegram Paywall Bot
 
-> Monetize your private Telegram groups with automated crypto payments
+> Monetize your private Telegram groups with automated crypto payments and one-time invite links
 
-A powerful Telegram bot that creates a paywall for your private group. Users pay via cryptocurrency (BTC, ETH, USDT) and get instant access after automatic blockchain verification.
+A powerful Telegram bot that creates a paywall for your private group. Users pay via cryptocurrency (BTC, ETH, USDT) and get a **one-time invite link** after automatic blockchain verification.
 
 ![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15+-336791.svg)
 ![Telegram](https://img.shields.io/badge/Telegram-Bot%20API-26A5E4.svg)
 ![Heroku](https://img.shields.io/badge/Deploy-Heroku-430098.svg)
-![Coverage](https://img.shields.io/badge/Coverage-90%25+-green.svg)
-![License](https://img.shields.io/badge/License-MIT-green.svg)
 
 ## ✨ Features
 
@@ -16,16 +15,17 @@ A powerful Telegram bot that creates a paywall for your private group. Users pay
 |---------|-------------|
 | ₿ **Crypto Payments** | Accept BTC, ETH, USDT (TRC20/ERC20) |
 | 🔍 **Auto-Verify** | Automatic blockchain verification |
-| ⚡ **Instant Access** | Immediate group access after confirmation |
-| 🛡️ **Error Handling** | Network errors redirect to admin support |
-| 📊 **Payment Tracking** | Full history of all transactions |
-| 🧪 **Tested** | Comprehensive test suite with 90%+ coverage |
+| 🔗 **One-Time Links** | Invite links work only once |
+| ⏰ **Link Expiry** | Links expire after 24 hours |
+| 🗄️ **PostgreSQL** | Persistent data storage |
+| ⚠️ **Error Handling** | Network errors redirect to admin |
 
 ## 🚀 Quick Start
 
 ### Prerequisites
 
 - Python 3.11+
+- PostgreSQL database (Heroku provides free)
 - Telegram Bot Token from [@BotFather](https://t.me/BotFather)
 - Private Telegram group (bot must be admin)
 
@@ -43,7 +43,7 @@ pip install -r requirements.txt
 cp .env.example .env
 # Edit .env with your settings
 
-# Run bot
+# Run bot (uses JSON storage locally if no DATABASE_URL)
 python bot.py
 ```
 
@@ -55,10 +55,11 @@ python bot.py
 | `PRIVATE_GROUP_ID` | Group ID (e.g., `-1001234567890`) | ✅ |
 | `ADMIN_ID` | Your Telegram ID for admin commands | ✅ |
 | `ADMIN_USERNAME` | Admin username for support contact | ✅ |
+| `DATABASE_URL` | PostgreSQL connection string | ✅ (Heroku) |
 | `USDT_TRC20_WALLET` | USDT TRC20 wallet address | ⬚ |
 | `ETH_WALLET` | Ethereum wallet address | ⬚ |
 | `BTC_WALLET` | Bitcoin wallet address | ⬚ |
-| `ETHERSCAN_API_KEY` | For better ETH verification | ⬚ |
+| `INVITE_LINK_HOURS` | Link validity period (default: 24) | ⬚ |
 
 ## ☁️ Deploy to Heroku
 
@@ -74,6 +75,9 @@ heroku login
 
 # Create app
 heroku create your-app-name
+
+# Add PostgreSQL database (FREE)
+heroku addons:create heroku-postgresql:essential-0
 
 # Set environment variables
 heroku config:set TELEGRAM_BOT_TOKEN=your_token
@@ -98,27 +102,25 @@ heroku logs --tail
 
 ```
 ┌─────────────┐    ┌─────────────┐    ┌─────────────┐    ┌─────────────┐
-│   User      │───▶│   /start    │───▶│   Crypto    │───▶│   Access    │
-│   starts    │    │   command   │    │   Payment   │    │   granted   │
-│   bot       │    │             │    │             │    │             │
+│   User      │───▶│   Crypto    │───▶│  Blockchain │───▶│  One-Time   │
+│   pays      │    │   payment   │    │  verified   │    │  invite     │
 └─────────────┘    └─────────────┘    └─────────────┘    └─────────────┘
-                                            │
-                                            ▼
-                         ┌──────────────────────────────────┐
-                         │  Supported cryptocurrencies:     │
-                         │  ₿ BTC  │  Ξ ETH  │  💵 USDT     │
-                         └──────────────────────────────────┘
-                                            │
-                                            ▼
-                         ┌──────────────────────────────────┐
-                         │  Auto blockchain verification    │
-                         │  ┌────────────────────────────┐  │
-                         │  │ ✅ Found → Access granted  │  │
-                         │  │ ⚠️ Error → Contact admin   │  │
-                         │  │ 🔍 Not found → Retry       │  │
-                         │  └────────────────────────────┘  │
-                         └──────────────────────────────────┘
+                                                               │
+                                                               ▼
+                                            ┌──────────────────────────────┐
+                                            │  🔗 Link works only ONCE     │
+                                            │  ⏰ Expires in 24 hours       │
+                                            │  📊 Tracked in database       │
+                                            └──────────────────────────────┘
 ```
+
+## 🔗 One-Time Invite Links
+
+Each confirmed payment generates a unique invite link:
+- **member_limit=1** - Only 1 person can use it
+- **expire_date** - Link expires after 24 hours
+- **Tracked** - All links stored in database
+- **No sharing** - Link becomes invalid after use
 
 ## 🤖 Bot Commands
 
@@ -127,11 +129,9 @@ heroku logs --tail
 | `/start` | Start bot, show payment options | Everyone |
 | `/help` | Show help information | Everyone |
 | `/confirm <id>` | Manually confirm payment | Admin only |
-| `/stats` | View payment statistics | Admin only |
+| `/stats` | View payment & invite statistics | Admin only |
 
 ## 🧪 Testing
-
-### Run Tests
 
 ```bash
 # Run all tests
@@ -139,82 +139,66 @@ pytest test_bot.py -v
 
 # Run with coverage
 pytest test_bot.py -v --cov=. --cov-report=term-missing
-
-# Generate HTML coverage report
-pytest test_bot.py -v --cov=. --cov-report=html
-```
-
-### Coverage Report
-
-```
-Module              Stmts   Miss  Cover
----------------------------------------
-config.py              15      0   100%
-payment.py             58      2    97%
-crypto_checker.py     142     18    87%
-bot.py                198     45    77%
----------------------------------------
-TOTAL                 413     65    84%
 ```
 
 ## 📁 Project Structure
 
 ```
 telegram-paywall-bot/
-├── bot.py              # Main bot application
-├── config.py           # Configuration & settings
-├── payment.py          # Payment management
+├── bot.py              # Main bot (one-time invites)
+├── config.py           # Configuration
+├── database.py         # PostgreSQL operations
+├── payment.py          # Payment wrapper (DB/JSON)
 ├── crypto_checker.py   # Blockchain verification
-├── test_bot.py         # Comprehensive test suite
-├── requirements.txt    # Python dependencies
-├── Procfile            # Heroku worker config
-├── runtime.txt         # Python version
-├── app.json            # Heroku app manifest
+├── test_bot.py         # Unit tests
+├── requirements.txt    # Dependencies (with psycopg2)
+├── Procfile            # Heroku worker
+├── runtime.txt         # Python 3.11.7
 └── README.md           # Documentation
+```
+
+## 🗄️ Database Schema
+
+```sql
+-- Payments table
+CREATE TABLE payments (
+    id SERIAL PRIMARY KEY,
+    payment_id VARCHAR(12) UNIQUE NOT NULL,
+    user_id BIGINT NOT NULL,
+    username VARCHAR(255),
+    status VARCHAR(20) DEFAULT 'pending',
+    created_at TIMESTAMP DEFAULT NOW(),
+    confirmed_at TIMESTAMP,
+    processed BOOLEAN DEFAULT FALSE
+);
+
+-- One-time invite links
+CREATE TABLE invite_links (
+    id SERIAL PRIMARY KEY,
+    payment_id VARCHAR(12) REFERENCES payments(payment_id),
+    user_id BIGINT NOT NULL,
+    invite_link TEXT NOT NULL,
+    is_used BOOLEAN DEFAULT FALSE,
+    expires_at TIMESTAMP,
+    created_at TIMESTAMP DEFAULT NOW(),
+    used_at TIMESTAMP
+);
 ```
 
 ## ⚠️ Error Handling
 
-When blockchain verification fails:
-1. User sees clear error message
-2. "Contact Admin" button appears
-3. Admin receives notification with payment details
-4. Admin can manually confirm via `/confirm` command
+- **Network error** → User sees "Contact Admin" button
+- **Transaction not found** → User can retry or contact admin
+- **Invite creation failed** → Admin notified automatically
+- **All errors logged** → Check with `heroku logs`
 
 ## 🔒 Security
 
-- ✅ Sensitive data in environment variables only
-- ✅ Unique hashed payment IDs
-- ✅ Admin-only confirmation commands
-- ✅ No credentials in code
-
-## 📝 Configuration
-
-Edit `config.py` to customize:
-
-```python
-# Set your price
-ACCESS_PRICE = {
-    'amount': 10.0,  # USD
-    'currency': 'USD'
-}
-```
-
-## 🔗 Getting IDs
-
-### Bot Token
-1. Message [@BotFather](https://t.me/BotFather)
-2. Send `/newbot`
-3. Follow instructions, copy token
-
-### Group ID
-1. Add bot to group as admin
-2. Use [@userinfobot](https://t.me/userinfobot)
-3. ID format: `-1001234567890`
-
-### Your Admin ID
-1. Message [@userinfobot](https://t.me/userinfobot)
-2. Copy your ID
+- ✅ One-time invite links (can't be shared)
+- ✅ Links expire after 24 hours
+- ✅ All data in PostgreSQL (persistent)
+- ✅ Admin-only commands
+- ✅ Sensitive data in environment variables
 
 ## 📄 License
 

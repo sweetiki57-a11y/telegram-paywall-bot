@@ -2,26 +2,17 @@
 Database module for PostgreSQL connection and operations.
 Provides persistent storage for payments and invite links.
 """
-import os
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Optional, Dict, List
 from contextlib import contextmanager
 
 import psycopg2
 from psycopg2.extras import RealDictCursor
-from dotenv import load_dotenv
 
-load_dotenv()
+from .config import DATABASE_URL
 
 logger = logging.getLogger(__name__)
-
-# Database URL from environment (Heroku provides this automatically)
-DATABASE_URL = os.getenv('DATABASE_URL', '')
-
-# Fix for Heroku's postgres:// vs postgresql://
-if DATABASE_URL.startswith('postgres://'):
-    DATABASE_URL = DATABASE_URL.replace('postgres://', 'postgresql://', 1)
 
 
 def get_connection():

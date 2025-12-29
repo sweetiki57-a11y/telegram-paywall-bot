@@ -44,7 +44,7 @@ cp .env.example .env
 # Edit .env with your settings
 
 # Run bot (uses JSON storage locally if no DATABASE_URL)
-python bot.py
+python main.py
 ```
 
 ### Environment Variables
@@ -135,26 +135,46 @@ Each confirmed payment generates a unique invite link:
 
 ```bash
 # Run all tests
-pytest test_bot.py -v
+pytest tests/ -v
 
 # Run with coverage
-pytest test_bot.py -v --cov=. --cov-report=term-missing
+pytest tests/ -v --cov=src --cov-report=term-missing
 ```
 
 ## 📁 Project Structure
 
 ```
 telegram-paywall-bot/
-├── bot.py              # Main bot (one-time invites)
-├── config.py           # Configuration
-├── database.py         # PostgreSQL operations
-├── payment.py          # Payment wrapper (DB/JSON)
-├── crypto_checker.py   # Blockchain verification
-├── test_bot.py         # Unit tests
-├── requirements.txt    # Dependencies (with psycopg2)
-├── Procfile            # Heroku worker
-├── runtime.txt         # Python 3.11.7
-└── README.md           # Documentation
+├── main.py                     # Entry point
+├── src/
+│   ├── bot/
+│   │   ├── app.py              # Bot application setup
+│   │   ├── texts.py            # Message templates
+│   │   ├── keyboards.py        # Inline keyboards
+│   │   └── handlers/
+│   │       ├── commands.py     # /start, /help, /confirm, /stats
+│   │       ├── callbacks.py    # Button handlers
+│   │       └── messages.py     # Text message handler
+│   ├── core/
+│   │   ├── config.py           # Configuration settings
+│   │   └── database.py         # PostgreSQL operations
+│   └── services/
+│       ├── payment.py          # Payment logic (DB/JSON)
+│       ├── invite.py           # Invite link management
+│       └── crypto/
+│           ├── checker.py      # Main crypto checker
+│           ├── tron.py         # TRON (TRC20) verification
+│           ├── ethereum.py     # ETH/ERC20 verification
+│           └── bitcoin.py      # BTC verification
+├── tests/
+│   ├── test_payment.py         # Payment tests
+│   ├── test_config.py          # Config tests
+│   ├── test_crypto.py          # Crypto checker tests
+│   └── test_bot.py             # Bot tests
+├── requirements.txt            # Dependencies
+├── Procfile                    # Heroku worker
+├── runtime.txt                 # Python 3.11.7
+└── README.md                   # Documentation
 ```
 
 ## 🗄️ Database Schema

@@ -7,6 +7,9 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+# Bot token
+BOT_TOKEN = os.getenv('TELEGRAM_BOT_TOKEN')
+
 # Access price configuration
 ACCESS_PRICE = {
     'amount': 10.0,  # Amount in USD
@@ -44,5 +47,17 @@ ADMIN_USERNAME = os.getenv('ADMIN_USERNAME', 'admin')
 # Database URL (provided by Heroku automatically)
 DATABASE_URL = os.getenv('DATABASE_URL', '')
 
+# Fix for Heroku's postgres:// vs postgresql://
+if DATABASE_URL.startswith('postgres://'):
+    DATABASE_URL = DATABASE_URL.replace('postgres://', 'postgresql://', 1)
+
 # Invite link settings
 INVITE_LINK_HOURS = int(os.getenv('INVITE_LINK_HOURS', '24'))
+
+
+def get_admin_contact() -> str:
+    """Get admin contact link."""
+    if ADMIN_USERNAME:
+        return f"https://t.me/{ADMIN_USERNAME}"
+    return ""
+

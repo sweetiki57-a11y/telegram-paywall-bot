@@ -1,185 +1,195 @@
-# Telegram Payment Bot
+# 🔐 Telegram Paywall Bot
 
-A Telegram bot that provides access to a private group after payment confirmation. Supports cryptocurrency (BTC, ETH, USDT) and card payments.
+> Monetize your private Telegram groups with automated crypto & card payments
 
-## Features
+A powerful Telegram bot that creates a paywall for your private group. Users pay via cryptocurrency (BTC, ETH, USDT) or bank card, and get instant access after automatic payment verification.
 
-- 💳 Bank card payment support
-- ₿ Cryptocurrency payments (BTC, ETH, USDT TRC20/ERC20)
-- 🔐 Automatic group access after payment confirmation
-- 📋 Payment tracking system
-- 🔍 Auto-verification of crypto payments via blockchain APIs
-- 👨‍💼 Admin commands for manual payment confirmation
+![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)
+![Telegram](https://img.shields.io/badge/Telegram-Bot%20API-26A5E4.svg)
+![Heroku](https://img.shields.io/badge/Deploy-Heroku-430098.svg)
+![License](https://img.shields.io/badge/License-MIT-green.svg)
 
-## Quick Start
+## ✨ Features
+
+| Feature | Description |
+|---------|-------------|
+| 💳 **Multi-Payment** | Accept crypto (BTC, ETH, USDT TRC20/ERC20) and card payments |
+| 🔍 **Auto-Verify** | Automatic blockchain verification for crypto payments |
+| ⚡ **Instant Access** | Users get group access immediately after confirmation |
+| 🛡️ **Admin Panel** | Manual confirmation commands for card payments |
+| 📊 **Payment Tracking** | Full history of all transactions |
+| 🚀 **Heroku Ready** | One-click deployment to Heroku |
+
+## 🚀 Quick Start
 
 ### Prerequisites
 
 - Python 3.11+
-- Telegram Bot Token (from [@BotFather](https://t.me/BotFather))
-- A private Telegram group where the bot is admin
+- Telegram Bot Token from [@BotFather](https://t.me/BotFather)
+- Private Telegram group (bot must be admin)
 
-### Installation
+### Local Installation
 
-1. **Clone the repository:**
 ```bash
-git clone https://github.com/yourusername/telegram-payment-bot.git
-cd telegram-payment-bot
-```
+# Clone repository
+git clone https://github.com/yourusername/telegram-paywall-bot.git
+cd telegram-paywall-bot
 
-2. **Install dependencies:**
-```bash
+# Install dependencies
 pip install -r requirements.txt
-```
 
-3. **Configure environment variables:**
-```bash
+# Configure environment
 cp .env.example .env
-```
+# Edit .env with your settings
 
-Edit `.env` with your settings:
-- `TELEGRAM_BOT_TOKEN` - Your bot token from BotFather
-- `PRIVATE_GROUP_ID` - Your private group ID
-- `ADMIN_ID` - Your Telegram user ID
-- Wallet addresses for each cryptocurrency
-
-4. **Run the bot:**
-```bash
+# Run bot
 python bot.py
 ```
 
-## Configuration
+### Environment Variables
 
-### Getting Your Bot Token
+| Variable | Description | Required |
+|----------|-------------|----------|
+| `TELEGRAM_BOT_TOKEN` | Bot token from @BotFather | ✅ |
+| `PRIVATE_GROUP_ID` | Group ID (e.g., `-1001234567890`) | ✅ |
+| `ADMIN_ID` | Your Telegram ID for admin commands | ✅ |
+| `USDT_TRC20_WALLET` | USDT TRC20 wallet address | ⬚ |
+| `ETH_WALLET` | Ethereum wallet address | ⬚ |
+| `BTC_WALLET` | Bitcoin wallet address | ⬚ |
+| `ETHERSCAN_API_KEY` | For better ETH verification | ⬚ |
 
-1. Open Telegram and find [@BotFather](https://t.me/BotFather)
-2. Send `/newbot` and follow instructions
-3. Copy the token and add it to `.env`
-
-### Getting Group ID
-
-1. Add the bot to your group as admin
-2. Use [@userinfobot](https://t.me/userinfobot) or [@getidsbot](https://t.me/getidsbot)
-3. The ID looks like `-1001234567890`
-
-### Getting Your Admin ID
-
-1. Use [@userinfobot](https://t.me/userinfobot)
-2. Send any message to get your ID
-3. Add it to `.env` as `ADMIN_ID`
-
-## Deployment to Heroku
+## ☁️ Deploy to Heroku
 
 ### One-Click Deploy
 
-[![Deploy](https://www.herokucdn.com/deploy/button.svg)](https://heroku.com/deploy)
+[![Deploy to Heroku](https://www.herokucdn.com/deploy/button.svg)](https://heroku.com/deploy)
 
 ### Manual Deploy
 
-1. **Install Heroku CLI:**
 ```bash
-brew install heroku/brew/heroku  # macOS
-```
-
-2. **Login to Heroku:**
-```bash
+# Login to Heroku
 heroku login
-```
 
-3. **Create app and deploy:**
-```bash
+# Create app
 heroku create your-app-name
-git push heroku main
-```
 
-4. **Set environment variables:**
-```bash
+# Set environment variables
 heroku config:set TELEGRAM_BOT_TOKEN=your_token
 heroku config:set PRIVATE_GROUP_ID=-1001234567890
-heroku config:set ADMIN_ID=123456789
+heroku config:set ADMIN_ID=your_id
 heroku config:set USDT_TRC20_WALLET=your_wallet
 heroku config:set ETH_WALLET=your_wallet
 heroku config:set BTC_WALLET=your_wallet
-```
 
-5. **Scale the worker:**
-```bash
+# Deploy
+git push heroku main
+
+# Start worker
 heroku ps:scale worker=1
-```
 
-6. **Check logs:**
-```bash
+# View logs
 heroku logs --tail
 ```
 
-## Bot Commands
-
-| Command | Description |
-|---------|-------------|
-| `/start` | Start the bot and show payment options |
-| `/help` | Show help information |
-| `/confirm <payment_id>` | Confirm payment (admin only) |
-
-## Project Structure
+## 📱 How It Works
 
 ```
-telegram-payment-bot/
+┌─────────────┐    ┌─────────────┐    ┌─────────────┐    ┌─────────────┐
+│   User      │───▶│   /start    │───▶│   Payment   │───▶│   Access    │
+│   starts    │    │   command   │    │   screen    │    │   granted   │
+│   bot       │    │             │    │             │    │             │
+└─────────────┘    └─────────────┘    └─────────────┘    └─────────────┘
+                                            │
+                                            ▼
+                   ┌─────────────────────────────────────┐
+                   │  Choose payment method:             │
+                   │  💳 Card  │  ₿ BTC  │  Ξ ETH/USDT  │
+                   └─────────────────────────────────────┘
+                                            │
+                         ┌──────────────────┴──────────────────┐
+                         ▼                                     ▼
+                   ┌───────────┐                        ┌───────────┐
+                   │  Card     │                        │  Crypto   │
+                   │  Admin    │                        │  Auto     │
+                   │  confirms │                        │  verify   │
+                   └───────────┘                        └───────────┘
+```
+
+## 🤖 Bot Commands
+
+| Command | Description | Access |
+|---------|-------------|--------|
+| `/start` | Start bot, show payment options | Everyone |
+| `/help` | Show help information | Everyone |
+| `/confirm <id>` | Confirm card payment | Admin only |
+
+## 📁 Project Structure
+
+```
+telegram-paywall-bot/
 ├── bot.py              # Main bot application
-├── config.py           # Configuration settings
-├── payment.py          # Payment management module
-├── crypto_checker.py   # Blockchain verification module
+├── config.py           # Configuration & settings
+├── payment.py          # Payment management
+├── crypto_checker.py   # Blockchain verification
 ├── test_bot.py         # Unit tests
 ├── requirements.txt    # Python dependencies
-├── Procfile            # Heroku process file
-├── runtime.txt         # Python version for Heroku
-├── .env.example        # Environment variables template
-└── README.md           # This file
+├── Procfile            # Heroku worker config
+├── runtime.txt         # Python version
+├── app.json            # Heroku app manifest
+└── README.md           # Documentation
 ```
 
-## How It Works
+## 🔒 Security
 
-1. User starts the bot with `/start`
-2. User chooses payment method (crypto or card)
-3. Bot displays payment details and unique payment ID
-4. User makes payment and clicks "I've paid"
-5. For crypto: Bot automatically checks blockchain for transaction
-6. For card: Admin receives notification and confirms manually
-7. User is automatically added to the private group
+- ✅ Sensitive data in environment variables only
+- ✅ Unique hashed payment IDs
+- ✅ Admin-only confirmation commands
+- ✅ No credentials in code
 
-## Auto-Verification
+## 🧪 Testing
 
-The bot automatically checks pending crypto payments every 2 minutes:
-- **TRON (TRC20)**: Via TronGrid API
-- **Ethereum (ERC20)**: Via Etherscan API
-- **Bitcoin**: Via Blockchain.info API
-
-## Security
-
-- All sensitive data stored in environment variables
-- Payment IDs are unique and hashed
-- Admin commands require correct user ID
-- Payments are tracked in `payments.json`
-
-## Testing
-
-Run the test suite:
 ```bash
+# Run tests
 python -m pytest test_bot.py -v
-```
 
-Or with unittest:
-```bash
+# Or with unittest
 python test_bot.py
 ```
 
-## License
+## 📝 Configuration
 
-MIT License - feel free to use and modify.
+Edit `config.py` to customize:
 
-## Support
+```python
+# Set your price
+ACCESS_PRICE = {
+    'amount': 10.0,  # USD
+    'currency': 'USD'
+}
+```
 
-If you encounter issues:
-1. Check your bot token is correct
-2. Ensure bot is admin in the group
-3. Verify group ID format
-4. Check Heroku logs: `heroku logs --tail`
+## 🔗 Getting IDs
+
+### Bot Token
+1. Message [@BotFather](https://t.me/BotFather)
+2. Send `/newbot`
+3. Follow instructions, copy token
+
+### Group ID
+1. Add bot to group as admin
+2. Use [@userinfobot](https://t.me/userinfobot) or [@getidsbot](https://t.me/getidsbot)
+3. ID format: `-1001234567890`
+
+### Your Admin ID
+1. Message [@userinfobot](https://t.me/userinfobot)
+2. Copy your ID
+
+## 📄 License
+
+MIT License - free to use and modify.
+
+---
+
+<p align="center">
+  <b>Built with ❤️ for Telegram communities</b>
+</p>

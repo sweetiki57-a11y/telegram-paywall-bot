@@ -1,8 +1,18 @@
 {
-  "name": "Telegram Payment Bot",
-  "description": "A Telegram bot for private group access with crypto and card payment support",
-  "repository": "https://github.com/yourusername/telegram-payment-bot",
-  "keywords": ["telegram", "bot", "payment", "crypto"],
+  "name": "Telegram Paywall Bot",
+  "description": "Monetize your private Telegram groups with automated crypto & card payments. Auto-verify blockchain transactions.",
+  "repository": "https://github.com/yourusername/telegram-paywall-bot",
+  "logo": "https://raw.githubusercontent.com/yourusername/telegram-paywall-bot/main/logo.png",
+  "keywords": [
+    "telegram",
+    "bot",
+    "payment",
+    "crypto",
+    "paywall",
+    "bitcoin",
+    "ethereum",
+    "usdt"
+  ],
   "env": {
     "TELEGRAM_BOT_TOKEN": {
       "description": "Your Telegram Bot Token from @BotFather",
@@ -29,7 +39,7 @@
       "required": false
     },
     "ETHERSCAN_API_KEY": {
-      "description": "Etherscan API key for better transaction verification",
+      "description": "Etherscan API key for better ETH transaction verification",
       "required": false
     }
   },
@@ -45,4 +55,3 @@
     }
   ]
 }
-
